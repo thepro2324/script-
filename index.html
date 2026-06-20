@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Get Your Script</title>
+    <style>
+        body { background-color: #121212; color: white; font-family: 'Arial', sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .container { text-align: center; background: #1e1e1e; padding: 40px; border-radius: 15px; box-shadow: 0 0 20px rgba(0,0,0,0.5); width: 400px; }
+        button { background: #4CAF50; color: white; border: none; padding: 15px 30px; font-size: 18px; border-radius: 5px; cursor: pointer; margin-top: 20px; width: 100%; transition: 0.3s; }
+        button:disabled { background: #555; cursor: not-allowed; }
+        button:hover:not(:disabled) { background: #45a049; }
+        #timer { font-size: 48px; margin: 20px 0; color: #ff9800; display: none; }
+        #scriptBox { display: none; background: #000; padding: 15px; margin-top: 20px; border-radius: 5px; color: #00ff00; word-break: break-all; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Unlock Your Script</h1>
+    <p>Please subscribe to our channel to continue.</p>
+    
+    <button id="subBtn" onclick="startProcess()">Subscribe to Unlock</button>
+    
+    <div id="timer">60</div>
+    
+    <button id="getScriptBtn" style="display:none;" onclick="showScript()">Get Script</button>
+    
+    <div id="scriptBox">
+        <p>Copy the code below:</p>
+        <code id="scriptCode">loadstring(game:HttpGet("https://raw.githubusercontent.com/thepro2324/GAME/main/game.lua"))()</code>
+        <button onclick="copyCode()" style="padding: 10px; font-size: 14px;">Copy to Clipboard</button>
+    </div>
+</div>
+
+<script>
+    function startProcess() {
+        // Open YouTube link
+        window.open('https://www.youtube.com/@thepro491', '_blank');
+        
+        // Disable button
+        document.getElementById('subBtn').disabled = true;
+        document.getElementById('subBtn').innerText = "Subscribed!";
+        
+        // Start Timer
+        document.getElementById('timer').style.display = 'block';
+        let timeLeft = 60;
+        
+        let countdown = setInterval(function() {
+            timeLeft--;
+            document.getElementById('timer').innerText = timeLeft;
+            
+            if (timeLeft <= 0) {
+                clearInterval(countdown);
+                document.getElementById('timer').style.display = 'none';
+                document.getElementById('getScriptBtn').style.display = 'block';
+            }
+        }, 1000);
+    }
+
+    function showScript() {
+        document.getElementById('getScriptBtn').style.display = 'none';
+        document.getElementById('scriptBox').style.display = 'block';
+    }
+
+    function copyCode() {
+        const code = document.getElementById('scriptCode').innerText;
+        navigator.clipboard.writeText(code).then(() => {
+            alert("Script copied to clipboard!");
+        });
+    }
+</script>
+
+</body>
+</html>
