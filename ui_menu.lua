@@ -3,6 +3,11 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
+if not player then
+	Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
+	player = Players.LocalPlayer
+end
+
 local playerGui = player:WaitForChild("PlayerGui")
 
 local existingGui = playerGui:FindFirstChild("LuxuryScrollingMenu")
@@ -13,10 +18,12 @@ end
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "LuxuryScrollingMenu"
 screenGui.ResetOnSpawn = false
+screenGui.DisplayOrder = 999
 screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 screenGui.IgnoreGuiInset = true
 screenGui.Parent = playerGui
 
+-- מסגרת ראשית גדולה ויוקרתית
 local mainFrame = Instance.new("Frame")
 mainFrame.Name = "MainFrame"
 mainFrame.Size = UDim2.new(0, 580, 0, 360)
@@ -24,6 +31,7 @@ mainFrame.Position = UDim2.new(0.5, -290, 0.5, -180)
 mainFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
+mainFrame.Visible = true
 mainFrame.Parent = screenGui
 
 local mainCorner = Instance.new("UICorner")
@@ -52,6 +60,7 @@ strokeGradient.Color = ColorSequence.new({
 strokeGradient.Rotation = 45
 strokeGradient.Parent = mainStroke
 
+-- סרגל כותרת עליון
 local topBar = Instance.new("Frame")
 topBar.Name = "TopBar"
 topBar.Size = UDim2.new(1, 0, 0, 46)
@@ -65,7 +74,7 @@ topCorner.Parent = topBar
 
 local titleLabel = Instance.new("TextLabel")
 titleLabel.Name = "Title"
-titleLabel.Size = UDim2.new(1, -130, 1, 0)
+titleLabel.Size = UDim2.new(1, -110, 1, 0)
 titleLabel.Position = UDim2.new(0, 18, 0, 0)
 titleLabel.BackgroundTransparency = 1
 titleLabel.Text = "MENU"
@@ -75,6 +84,7 @@ titleLabel.TextSize = 16
 titleLabel.TextXAlignment = Enum.TextXAlignment.Left
 titleLabel.Parent = topBar
 
+-- כפתור מזעור (סגירה חלקית ל-SP)
 local minimizeBtn = Instance.new("TextButton")
 minimizeBtn.Name = "MinimizeButton"
 minimizeBtn.Size = UDim2.new(0, 30, 0, 28)
@@ -92,6 +102,7 @@ local minCorner = Instance.new("UICorner")
 minCorner.CornerRadius = UDim.new(0, 6)
 minCorner.Parent = minimizeBtn
 
+-- כפתור סגירה מלאה (X)
 local closeBtn = Instance.new("TextButton")
 closeBtn.Name = "CloseButton"
 closeBtn.Size = UDim2.new(0, 30, 0, 28)
@@ -109,6 +120,7 @@ local closeCorner = Instance.new("UICorner")
 closeCorner.CornerRadius = UDim.new(0, 6)
 closeCorner.Parent = closeBtn
 
+-- קו הפרדה מתחת לכותרת
 local divider = Instance.new("Frame")
 divider.Name = "Divider"
 divider.Size = UDim2.new(1, -24, 0, 1)
@@ -117,6 +129,7 @@ divider.BackgroundColor3 = Color3.fromRGB(45, 47, 58)
 divider.BorderSizePixel = 0
 divider.Parent = mainFrame
 
+-- סרגל קטגוריות בצד שמאל
 local sideBar = Instance.new("Frame")
 sideBar.Name = "SideCategories"
 sideBar.Size = UDim2.new(0, 165, 1, -66)
@@ -146,6 +159,7 @@ sidePadding.PaddingLeft = UDim.new(0, 10)
 sidePadding.PaddingRight = UDim.new(0, 10)
 sidePadding.Parent = sideBar
 
+-- אזור התוכן הראשי (ScrollingFrame נפרד לכל קטגוריה)
 local contentHost = Instance.new("Frame")
 contentHost.Name = "ContentHost"
 contentHost.Size = UDim2.new(1, -197, 1, -66)
@@ -156,7 +170,6 @@ contentHost.Parent = mainFrame
 local categories = { "MAIN", "VISUALS", "MOVEMENT", "MISC" }
 local tabs = {}
 local scrollFrames = {}
-local orderByCat = {}
 
 local function bindCanvasSize(scrollFrame, listLayout, padTop, padBottom)
 	local function updateCanvas()
@@ -168,9 +181,46 @@ local function bindCanvasSize(scrollFrame, listLayout, padTop, padBottom)
 	task.defer(updateCanvas)
 end
 
-for _, catName in ipairs(categories) do
-	orderByCat[catName] = 1
+local function createCategoryButton(parentScroll, labelText, orderIndex)
+	local state = false
 
+	local btn = Instance.new("TextButton")
+	btn.Name = "Btn_" .. orderIndex
+	btn.LayoutOrder = orderIndex
+	btn.Size = UDim2.new(1, 0, 0, 38)
+	btn.BackgroundColor3 = Color3.fromRGB(15, 15, 21)
+	btn.BorderSizePixel = 0
+	btn.Text = "   " .. labelText .. "   [OFF]"
+	btn.TextColor3 = Color3.fromRGB(185, 188, 202)
+	btn.Font = Enum.Font.GothamSemibold
+	btn.TextSize = 12
+	btn.TextXAlignment = Enum.TextXAlignment.Left
+	btn.AutoButtonColor = false
+	btn.Parent = parentScroll
+
+	local btnCorner = Instance.new("UICorner")
+	btnCorner.CornerRadius = UDim.new(0, 6)
+	btnCorner.Parent = btn
+
+	local btnStroke = Instance.new("UIStroke")
+	btnStroke.Color = Color3.fromRGB(40, 42, 52)
+	btnStroke.Thickness = 1
+	btnStroke.Parent = btn
+
+	btn.MouseButton1Click:Connect(function()
+		state = not state
+		btn.Text = "   " .. labelText .. (state and "   [ON]" or "   [OFF]")
+		TweenService:Create(btn, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			BackgroundColor3 = state and Color3.fromRGB(28, 30, 40) or Color3.fromRGB(15, 15, 21),
+			TextColor3 = state and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(185, 188, 202),
+		}):Play()
+		TweenService:Create(btnStroke, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Color = state and Color3.fromRGB(190, 196, 215) or Color3.fromRGB(40, 42, 52),
+		}):Play()
+	end)
+end
+
+for _, catName in ipairs(categories) do
 	local scrollFrame = Instance.new("ScrollingFrame")
 	scrollFrame.Name = catName .. "ScrollingFrame"
 	scrollFrame.Size = UDim2.new(1, 0, 1, 0)
@@ -211,16 +261,19 @@ for _, catName in ipairs(categories) do
 
 	local headerLine = Instance.new("TextLabel")
 	headerLine.Name = "SectionTitle"
-	headerLine.LayoutOrder = orderByCat[catName]
-	orderByCat[catName] += 1
-	headerLine.Size = UDim2.new(1, 0, 0, 24)
+	headerLine.LayoutOrder = 1
+	headerLine.Size = UDim2.new(1, 0, 0, 26)
 	headerLine.BackgroundTransparency = 1
-	headerLine.Text = catName .. " // CONTROLS"
+	headerLine.Text = catName .. " // OPTIONS"
 	headerLine.TextColor3 = Color3.fromRGB(235, 238, 248)
 	headerLine.Font = Enum.Font.GothamBold
-	headerLine.TextSize = 13
+	headerLine.TextSize = 14
 	headerLine.TextXAlignment = Enum.TextXAlignment.Left
 	headerLine.Parent = scrollFrame
+
+	for btnIndex = 1, 8 do
+		createCategoryButton(scrollFrame, catName .. " Option #" .. btnIndex, btnIndex + 1)
+	end
 
 	scrollFrames[catName] = scrollFrame
 end
@@ -228,7 +281,9 @@ end
 local activeCategory = nil
 
 local function selectCategory(name)
-	if activeCategory == name then return end
+	if activeCategory == name then
+		return
+	end
 	activeCategory = name
 
 	for catName, sf in pairs(scrollFrames) do
@@ -288,6 +343,7 @@ for i, catName in ipairs(categories) do
 	accentCorner.Parent = accentBar
 
 	tabs[catName] = tab
+
 	tab.MouseButton1Click:Connect(function()
 		selectCategory(catName)
 	end)
@@ -295,6 +351,7 @@ end
 
 selectCategory("MAIN")
 
+-- כפתור צף ונגרר בשם SP
 local spButton = Instance.new("TextButton")
 spButton.Name = "SPButton"
 spButton.Size = UDim2.new(0, 54, 0, 36)
@@ -423,173 +480,3 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		end
 	end
 end)
-
--- API לבניית פקדים דינמית מתוך קובץ הפיצ'רים
-local UI = {}
-
-function UI.setTitle(text)
-	titleLabel.Text = tostring(text)
-end
-
-function UI.addLabel(catName, text)
-	local sf = scrollFrames[catName]
-	if not sf then return end
-	local lbl = Instance.new("TextLabel")
-	lbl.LayoutOrder = orderByCat[catName]
-	orderByCat[catName] += 1
-	lbl.Size = UDim2.new(1, 0, 0, 26)
-	lbl.BackgroundColor3 = Color3.fromRGB(14, 14, 20)
-	lbl.BorderSizePixel = 0
-	lbl.Text = "   " .. tostring(text)
-	lbl.TextColor3 = Color3.fromRGB(190, 198, 220)
-	lbl.Font = Enum.Font.GothamBold
-	lbl.TextSize = 12
-	lbl.TextXAlignment = Enum.TextXAlignment.Left
-	lbl.Parent = sf
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 6)
-	c.Parent = lbl
-	return lbl
-end
-
-function UI.addButton(catName, text, callback)
-	local sf = scrollFrames[catName]
-	if not sf then return end
-	local btn = Instance.new("TextButton")
-	btn.LayoutOrder = orderByCat[catName]
-	orderByCat[catName] += 1
-	btn.Size = UDim2.new(1, 0, 0, 34)
-	btn.BackgroundColor3 = Color3.fromRGB(18, 18, 25)
-	btn.BorderSizePixel = 0
-	btn.Text = "   " .. tostring(text)
-	btn.TextColor3 = Color3.fromRGB(235, 238, 248)
-	btn.Font = Enum.Font.GothamSemibold
-	btn.TextSize = 12
-	btn.TextXAlignment = Enum.TextXAlignment.Left
-	btn.AutoButtonColor = false
-	btn.Parent = sf
-
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 6)
-	c.Parent = btn
-
-	local s = Instance.new("UIStroke")
-	s.Color = Color3.fromRGB(45, 48, 62)
-	s.Thickness = 1
-	s.Parent = btn
-
-	btn.MouseButton1Click:Connect(function()
-		if callback then callback(btn) end
-	end)
-	return btn
-end
-
-function UI.addInput(catName, placeholder, defaultText, onEnter)
-	local sf = scrollFrames[catName]
-	if not sf then return end
-	local box = Instance.new("TextBox")
-	box.LayoutOrder = orderByCat[catName]
-	orderByCat[catName] += 1
-	box.Size = UDim2.new(1, 0, 0, 32)
-	box.BackgroundColor3 = Color3.fromRGB(12, 12, 17)
-	box.BorderSizePixel = 0
-	box.Text = defaultText or ""
-	box.PlaceholderText = placeholder or ""
-	box.PlaceholderColor3 = Color3.fromRGB(120, 125, 145)
-	box.TextColor3 = Color3.fromRGB(240, 242, 250)
-	box.ClearTextOnFocus = false
-	box.Font = Enum.Font.GothamMedium
-	box.TextSize = 12
-	box.TextXAlignment = Enum.TextXAlignment.Left
-	box.Parent = sf
-
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 6)
-	c.Parent = box
-
-	local s = Instance.new("UIStroke")
-	s.Color = Color3.fromRGB(52, 56, 72)
-	s.Thickness = 1
-	s.Parent = box
-
-	if onEnter then
-		box.FocusLost:Connect(function()
-			onEnter(box.Text, box)
-		end)
-	end
-	return box
-end
-
-function UI.addPlayerList(catName, onSelect)
-	local sf = scrollFrames[catName]
-	if not sf then return end
-
-	local searchBox = UI.addInput(catName, "Search player name...", "", nil)
-
-	local holder = Instance.new("ScrollingFrame")
-	holder.LayoutOrder = orderByCat[catName]
-	orderByCat[catName] += 1
-	holder.Size = UDim2.new(1, 0, 0, 110)
-	holder.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
-	holder.BorderSizePixel = 0
-	holder.ScrollBarThickness = 4
-	holder.CanvasSize = UDim2.new(0, 0, 0, 0)
-	holder.Parent = sf
-
-	local hc = Instance.new("UICorner")
-	hc.CornerRadius = UDim.new(0, 6)
-	hc.Parent = holder
-
-	local ll = Instance.new("UIListLayout")
-	ll.Padding = UDim.new(0, 4)
-	ll.Parent = holder
-
-	local selected = nil
-
-	local function rebuild()
-		for _, ch in ipairs(holder:GetChildren()) do
-			if ch:IsA("TextButton") then ch:Destroy() end
-		end
-		local q = string.lower(searchBox.Text)
-		local count = 0
-		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr ~= player then
-				if q == "" or string.find(string.lower(plr.Name), q, 1, true) or string.find(string.lower(plr.DisplayName), q, 1, true) then
-					count += 1
-					local item = Instance.new("TextButton")
-					item.Size = UDim2.new(1, -6, 0, 24)
-					item.BackgroundColor3 = (selected == plr) and Color3.fromRGB(36, 42, 62) or Color3.fromRGB(18, 18, 24)
-					item.TextColor3 = Color3.new(1, 1, 1)
-					item.Font = Enum.Font.GothamMedium
-					item.TextSize = 11
-					item.TextXAlignment = Enum.TextXAlignment.Left
-					item.Text = "   " .. plr.Name .. (plr.DisplayName ~= plr.Name and (" (" .. plr.DisplayName .. ")") or "")
-					item.Parent = holder
-					local ic = Instance.new("UICorner")
-					ic.CornerRadius = UDim.new(0, 5)
-					ic.Parent = item
-
-					item.MouseButton1Click:Connect(function()
-						selected = plr
-						if onSelect then onSelect(plr) end
-						rebuild()
-					end)
-				end
-			end
-		end
-		holder.CanvasSize = UDim2.new(0, 0, 0, count * 28)
-	end
-
-	searchBox:GetPropertyChangedSignal("Text"):Connect(rebuild)
-	Players.PlayerAdded:Connect(rebuild)
-	Players.PlayerRemoving:Connect(function(plr)
-		if selected == plr then
-			selected = nil
-			if onSelect then onSelect(nil) end
-		end
-		rebuild()
-	end)
-	rebuild()
-end
-
-return UI
