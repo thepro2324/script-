@@ -1,204 +1,145 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
-local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer or Players.PlayerAdded:Wait()
 local playerGui = player:WaitForChild("PlayerGui")
+local mouse = player:GetMouse()
 
 local oldGui = playerGui:FindFirstChild("LuxuryScrollingMenu")
 if oldGui then
 	oldGui:Destroy()
 end
 
--- מילון שפות לתפריט
 local translations = {
 	EN = {
 		menuTitle = "MENU",
 		cats = {
 			MAIN = "MAIN",
-			VISUALS = "VISUALS",
 			MOVEMENT = "MOVEMENT",
-			MISC = "MISC",
+			PLAYERS = "PLAYERS",
+			VISUALS = "VISUALS",
 			LANGUAGES = "LANGUAGES",
 		},
 		on = "ON",
 		off = "OFF",
-		statusLabel = "Active Language: English",
-		opts = {
-			SPEED_BOOST = "Speed Boost (36)",
-			SUPER_JUMP = "Super Jump (95)",
-			LOW_GRAVITY_FEEL = "Float / Light Step",
-			HIGH_FOV = "Wide FOV (95)",
-			CHARACTER_GLOW = "Character Glow Aura",
-			BRIGHT_NIGHT = "Night Vision Lighting",
-			SMOOTH_CAMERA = "Camera Reset Helper",
-			HUD_STATUS = "Client Status Badge",
+		searchPlaceholder = "Type letter (e.g. G)...",
+		speedPlaceholder = "Speed (e.g. 50)",
+		flySpeedPlaceholder = "Fly speed (e.g. 60)",
+		noTarget = "Selected: None",
+		selectedPrefix = "Selected: ",
+		langStatus = "Active Language: English",
+		labels = {
+			SPEED_TOGGLE = "Custom WalkSpeed",
+			INF_JUMP = "Infinite Jump",
+			CTRL_TP = "Ctrl + Click Teleport",
+			FLY_TOGGLE = "Fly Mode",
+			NOCLIP_TOGGLE = "Noclip",
+			GLOBAL_ESP = "Global Players ESP",
+			TARGET_ESP = "Selected Player ESP",
+			AIM_CAM = "Camera Aim On Target",
+			TP_HEAD = "TP On Target Head",
+			TP_INSIDE = "TP Inside Target Body",
 		},
 	},
 	HE = {
 		menuTitle = "תפריט",
 		cats = {
 			MAIN = "ראשי",
-			VISUALS = "נראות",
 			MOVEMENT = "תנועה",
-			MISC = "שונות",
+			PLAYERS = "שחקנים",
+			VISUALS = "נראות",
 			LANGUAGES = "שפות",
 		},
 		on = "פעיל",
 		off = "כבוי",
-		statusLabel = "שפה פעילה: עברית",
-		opts = {
-			SPEED_BOOST = "הגברת מהירות (36)",
-			SUPER_JUMP = "קפיצה גבוהה (95)",
-			LOW_GRAVITY_FEEL = "צעד קל / ריחוף",
-			HIGH_FOV = "שדה ראייה רחב (95)",
-			CHARACTER_GLOW = "הילה סביב הדמות",
-			BRIGHT_NIGHT = "תאורת ראיית לילה",
-			SMOOTH_CAMERA = "איפוס מצלמה",
-			HUD_STATUS = "תג סטטוס בלקוח",
+		searchPlaceholder = "הקלד אות (למשל G)...",
+		speedPlaceholder = "מהירות (למשל 50)",
+		flySpeedPlaceholder = "מהירות תעופה (למשל 60)",
+		noTarget = "נבחר: אף אחד",
+		selectedPrefix = "נבחר: ",
+		langStatus = "שפה פעילה: עברית",
+		labels = {
+			SPEED_TOGGLE = "מהירות מותאמת",
+			INF_JUMP = "קפיצות אינסופיות",
+			CTRL_TP = "השתגרות ב-Ctrl + קליק",
+			FLY_TOGGLE = "מצב תעופה",
+			NOCLIP_TOGGLE = "מעבר דרך קירות (Noclip)",
+			GLOBAL_ESP = "ESP לכל השחקנים",
+			TARGET_ESP = "ESP לשחקן הנבחר",
+			AIM_CAM = "כיוון מצלמה לשחקן הנבחר",
+			TP_HEAD = "השתגר על ראש השחקן",
+			TP_INSIDE = "היכנס לתוך גוף השחקן",
 		},
 	},
 	ES = {
 		menuTitle = "MENÚ",
 		cats = {
 			MAIN = "PRINCIPAL",
-			VISUALS = "VISUALES",
 			MOVEMENT = "MOVIMIENTO",
-			MISC = "VARIOS",
+			PLAYERS = "JUGADORES",
+			VISUALS = "VISUALES",
 			LANGUAGES = "IDIOMAS",
 		},
 		on = "ACTIVO",
 		off = "INACTIVO",
-		statusLabel = "Idioma activo: Español",
-		opts = {
-			SPEED_BOOST = "Velocidad Extra (36)",
-			SUPER_JUMP = "Salto Alto (95)",
-			LOW_GRAVITY_FEEL = "Paso Ligero",
-			HIGH_FOV = "Campo de Visión (95)",
-			CHARACTER_GLOW = "Aura Brillante",
-			BRIGHT_NIGHT = "Visión Nocturna",
-			SMOOTH_CAMERA = "Reiniciar Cámara",
-			HUD_STATUS = "Insignia de Estado",
+		searchPlaceholder = "Escribe letra (ej. G)...",
+		speedPlaceholder = "Velocidad (ej. 50)",
+		flySpeedPlaceholder = "Vel. vuelo (ej. 60)",
+		noTarget = "Seleccionado: Ninguno",
+		selectedPrefix = "Seleccionado: ",
+		langStatus = "Idioma activo: Español",
+		labels = {
+			SPEED_TOGGLE = "Velocidad Personalizada",
+			INF_JUMP = "Salto Infinito",
+			CTRL_TP = "TP con Ctrl + Clic",
+			FLY_TOGGLE = "Modo Volar",
+			NOCLIP_TOGGLE = "Atravesar Muros (Noclip)",
+			GLOBAL_ESP = "ESP Global Jugadores",
+			TARGET_ESP = "ESP Jugador Elegido",
+			AIM_CAM = "Cámara al Objetivo",
+			TP_HEAD = "TP Cabeza del Objetivo",
+			TP_INSIDE = "TP Dentro del Cuerpo",
 		},
 	},
 }
 
 local currentLang = "EN"
-local localizedButtons = {} -- { {btn = TextButton, key = string, getState = function} }
-local tabButtonsMap = {} -- { [catId] = TextButton }
-local sectionHeadersMap = {} -- { [catId] = TextLabel }
-local langStatusLabel = nil
+local selectedTargetPlayer = nil
+
+local state = {
+	speedEnabled = false,
+	customSpeed = 32,
+	infJump = false,
+	ctrlTp = false,
+	flyEnabled = false,
+	flySpeed = 60,
+	noclip = false,
+	globalEsp = false,
+	targetEsp = false,
+	aimCam = false,
+}
+
 local titleLabel = nil
+local tabButtonsMap = {}
+local sectionHeadersMap = {}
+local toggleBindings = {}
+local searchBox = nil
+local speedBox = nil
+local flySpeedBox = nil
+local selectedPlayerLabel = nil
+local langStatusLabel = nil
+local refreshPlayerListFn = nil
 
-local function getHumanoid()
-	local char = player.Character
-	return char and char:FindFirstChildOfClass("Humanoid")
+local function getCharAndRoot(targetPlr)
+	local plr = targetPlr or player
+	local char = plr.Character
+	if not char then return nil, nil, nil end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local root = char:FindFirstChild("HumanoidRootPart")
+	return char, hum, root
 end
-
--- ניהול מצבי הגדרות בלקוח
-local featureStates = {
-	SPEED_BOOST = false,
-	SUPER_JUMP = false,
-	LOW_GRAVITY_FEEL = false,
-	HIGH_FOV = false,
-	CHARACTER_GLOW = false,
-	BRIGHT_NIGHT = false,
-	SMOOTH_CAMERA = false,
-	HUD_STATUS = false,
-}
-
-local savedLighting = {
-	Brightness = Lighting.Brightness,
-	Ambient = Lighting.Ambient,
-	OutdoorAmbient = Lighting.OutdoorAmbient,
-	ClockTime = Lighting.ClockTime,
-}
-
-local statusBadge = Instance.new("TextLabel")
-statusBadge.Name = "ClientStatusBadge"
-statusBadge.Size = UDim2.new(0, 190, 0, 32)
-statusBadge.Position = UDim2.new(1, -206, 0, 16)
-statusBadge.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
-statusBadge.BorderSizePixel = 0
-statusBadge.Text = "SP CLIENT // ACTIVE"
-statusBadge.TextColor3 = Color3.fromRGB(235, 240, 255)
-statusBadge.Font = Enum.Font.GothamBold
-statusBadge.TextSize = 12
-statusBadge.Visible = false
-statusBadge.ZIndex = 20
-
-local function applyFeature(key, enabled)
-	featureStates[key] = enabled
-	local hum = getHumanoid()
-	local camera = workspace.CurrentCamera
-
-	if key == "SPEED_BOOST" and hum then
-		hum.WalkSpeed = enabled and 36 or 16
-	elseif key == "SUPER_JUMP" and hum then
-		hum.UseJumpPower = true
-		hum.JumpPower = enabled and 95 or 50
-	elseif key == "LOW_GRAVITY_FEEL" and hum then
-		hum.WalkSpeed = enabled and 24 or (featureStates.SPEED_BOOST and 36 or 16)
-		hum.JumpPower = enabled and 72 or (featureStates.SUPER_JUMP and 95 or 50)
-	elseif key == "HIGH_FOV" and camera then
-		camera.FieldOfView = enabled and 95 or 70
-	elseif key == "CHARACTER_GLOW" and player.Character then
-		local existing = player.Character:FindFirstChild("SPAuraHighlight")
-		if enabled and not existing then
-			local hl = Instance.new("Highlight")
-			hl.Name = "SPAuraHighlight"
-			hl.FillColor = Color3.fromRGB(210, 220, 255)
-			hl.OutlineColor = Color3.fromRGB(255, 255, 255)
-			hl.FillTransparency = 0.65
-			hl.OutlineTransparency = 0.1
-			hl.Parent = player.Character
-		elseif not enabled and existing then
-			existing:Destroy()
-		end
-	elseif key == "BRIGHT_NIGHT" then
-		if enabled then
-			Lighting.Brightness = 3
-			Lighting.Ambient = Color3.fromRGB(180, 185, 205)
-			Lighting.OutdoorAmbient = Color3.fromRGB(180, 185, 205)
-			Lighting.ClockTime = 14
-		else
-			Lighting.Brightness = savedLighting.Brightness
-			Lighting.Ambient = savedLighting.Ambient
-			Lighting.OutdoorAmbient = savedLighting.OutdoorAmbient
-			Lighting.ClockTime = savedLighting.ClockTime
-		end
-	elseif key == "SMOOTH_CAMERA" and camera then
-		camera.CameraType = Enum.CameraType.Custom
-		if hum then
-			camera.CameraSubject = hum
-		end
-		camera.FieldOfView = featureStates.HIGH_FOV and 95 or 70
-	elseif key == "HUD_STATUS" then
-		statusBadge.Visible = enabled
-	end
-end
-
--- שמירה מחדש על הגדרות הדמות לאחר Respawn
-player.CharacterAdded:Connect(function(char)
-	local hum = char:WaitForChild("Humanoid", 5)
-	task.wait(0.2)
-	if hum then
-		if featureStates.SPEED_BOOST then
-			hum.WalkSpeed = 36
-		end
-		if featureStates.SUPER_JUMP then
-			hum.UseJumpPower = true
-			hum.JumpPower = 95
-		end
-		if featureStates.LOW_GRAVITY_FEEL then
-			hum.JumpPower = math.max(hum.JumpPower, 72)
-		end
-	end
-	if featureStates.CHARACTER_GLOW then
-		applyFeature("CHARACTER_GLOW", true)
-	end
-end)
 
 local function refreshLanguage()
 	local dict = translations[currentLang] or translations.EN
@@ -209,16 +150,36 @@ local function refreshLanguage()
 		tabBtn.Text = "    " .. (dict.cats[catId] or catId)
 	end
 	for catId, headerLbl in pairs(sectionHeadersMap) do
-		headerLbl.Text = (dict.cats[catId] or catId) .. " // CONTROLS"
+		headerLbl.Text = (dict.cats[catId] or catId) .. " // PANEL"
 	end
-	for _, item in ipairs(localizedButtons) do
+	for _, item in ipairs(toggleBindings) do
 		local isOn = item.getState()
-		local label = dict.opts[item.key] or item.key
-		local stateText = isOn and dict.on or dict.off
-		item.btn.Text = "   " .. label .. "  [" .. stateText .. "]"
+		local label = dict.labels[item.key] or item.key
+		local statusStr = isOn and dict.on or dict.off
+		item.btn.Text = "   " .. label .. "  [" .. statusStr .. "]"
+	end
+	if searchBox then
+		searchBox.PlaceholderText = dict.searchPlaceholder
+	end
+	if speedBox then
+		speedBox.PlaceholderText = dict.speedPlaceholder
+	end
+	if flySpeedBox then
+		flySpeedBox.PlaceholderText = dict.flySpeedPlaceholder
+	end
+	if selectedPlayerLabel then
+		if selectedTargetPlayer and selectedTargetPlayer.Parent == Players then
+			selectedPlayerLabel.Text = dict.selectedPrefix .. selectedTargetPlayer.DisplayName .. " (@" .. selectedTargetPlayer.Name .. ")"
+		else
+			selectedTargetPlayer = nil
+			selectedPlayerLabel.Text = dict.noTarget
+		end
 	end
 	if langStatusLabel then
-		langStatusLabel.Text = dict.statusLabel
+		langStatusLabel.Text = dict.langStatus
+	end
+	if refreshPlayerListFn then
+		refreshPlayerListFn()
 	end
 end
 
@@ -230,15 +191,10 @@ screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 screenGui.IgnoreGuiInset = true
 screenGui.Parent = playerGui
 
-Instance.new("UICorner", statusBadge).CornerRadius = UDim.new(0, 8)
-Instance.new("UIStroke", statusBadge).Color = Color3.fromRGB(160, 168, 190)
-statusBadge.Parent = screenGui
-
--- מסגרת ראשית
 local mainFrame = Instance.new("Frame")
 mainFrame.Name = "MainFrame"
-mainFrame.Size = UDim2.new(0, 580, 0, 360)
-mainFrame.Position = UDim2.new(0.5, -290, 0.5, -180)
+mainFrame.Size = UDim2.new(0, 620, 0, 390)
+mainFrame.Position = UDim2.new(0.5, -310, 0.5, -195)
 mainFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
@@ -260,14 +216,12 @@ mainStroke.Thickness = 1.4
 mainStroke.Color = Color3.fromRGB(185, 190, 210)
 mainStroke.Parent = mainFrame
 
--- כותרת עליונה
 local topBar = Instance.new("Frame")
 topBar.Name = "TopBar"
 topBar.Size = UDim2.new(1, 0, 0, 46)
 topBar.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
 topBar.BorderSizePixel = 0
 topBar.Parent = mainFrame
-
 Instance.new("UICorner", topBar).CornerRadius = UDim.new(0, 12)
 
 titleLabel = Instance.new("TextLabel")
@@ -282,7 +236,6 @@ titleLabel.TextSize = 16
 titleLabel.TextXAlignment = Enum.TextXAlignment.Left
 titleLabel.Parent = topBar
 
--- כפתור SP (מזעור / סגירה חלקית)
 local minimizeBtn = Instance.new("TextButton")
 minimizeBtn.Name = "MinimizeButton"
 minimizeBtn.Size = UDim2.new(0, 30, 0, 28)
@@ -296,7 +249,6 @@ minimizeBtn.TextSize = 14
 minimizeBtn.Parent = topBar
 Instance.new("UICorner", minimizeBtn).CornerRadius = UDim.new(0, 6)
 
--- כפתור סגירה (X)
 local closeBtn = Instance.new("TextButton")
 closeBtn.Name = "CloseButton"
 closeBtn.Size = UDim2.new(0, 30, 0, 28)
@@ -310,7 +262,6 @@ closeBtn.TextSize = 13
 closeBtn.Parent = topBar
 Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
 
--- קו הפרדה
 local divider = Instance.new("Frame")
 divider.Size = UDim2.new(1, -24, 0, 1)
 divider.Position = UDim2.new(0, 12, 0, 46)
@@ -318,7 +269,6 @@ divider.BackgroundColor3 = Color3.fromRGB(50, 52, 65)
 divider.BorderSizePixel = 0
 divider.Parent = mainFrame
 
--- סרגל קטגוריות בצד שמאל
 local sideBar = Instance.new("Frame")
 sideBar.Name = "SideCategories"
 sideBar.Size = UDim2.new(0, 165, 1, -66)
@@ -341,34 +291,43 @@ sidePad.PaddingLeft = UDim.new(0, 10)
 sidePad.PaddingRight = UDim.new(0, 10)
 sidePad.Parent = sideBar
 
--- אזור תוכן בצד ימין
 local contentHost = Instance.new("Frame")
 contentHost.Name = "ContentHost"
-contentHost.Size = UDim2.new(0, 383, 0, 294)
+contentHost.Size = UDim2.new(0, 423, 0, 324)
 contentHost.Position = UDim2.new(0, 185, 0, 54)
 contentHost.BackgroundTransparency = 1
 contentHost.Parent = mainFrame
 
-local categories = { "MAIN", "VISUALS", "MOVEMENT", "MISC", "LANGUAGES" }
+local categories = { "MAIN", "MOVEMENT", "PLAYERS", "VISUALS", "LANGUAGES" }
 local tabs = {}
 local scrollFrames = {}
 
-local categoryItems = {
-	MAIN = { "HUD_STATUS", "SMOOTH_CAMERA", "BRIGHT_NIGHT", "CHARACTER_GLOW" },
-	VISUALS = { "HIGH_FOV", "CHARACTER_GLOW", "BRIGHT_NIGHT", "HUD_STATUS" },
-	MOVEMENT = { "SPEED_BOOST", "SUPER_JUMP", "LOW_GRAVITY_FEEL", "SMOOTH_CAMERA" },
-	MISC = { "BRIGHT_NIGHT", "SMOOTH_CAMERA", "HUD_STATUS", "SPEED_BOOST" },
-}
+local function bindScrollAutoSize(sf, layout)
+	local function update()
+		sf.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 28)
+	end
+	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(update)
+	task.defer(update)
+end
 
-local function createFeatureButton(parent, featureKey, order)
+local function styleToggleBtn(btn, active)
+	btn.BackgroundColor3 = active and Color3.fromRGB(34, 36, 50) or Color3.fromRGB(18, 18, 25)
+	btn.TextColor3 = active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(205, 208, 222)
+	local stroke = btn:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Color = active and Color3.fromRGB(210, 215, 235) or Color3.fromRGB(55, 58, 72)
+	end
+end
+
+local function createToggle(parent, key, getState, setState, order)
 	local btn = Instance.new("TextButton")
-	btn.Name = "Feature_" .. featureKey .. "_" .. order
+	btn.Name = "Toggle_" .. key
 	btn.LayoutOrder = order
-	btn.Size = UDim2.new(0, 350, 0, 38)
+	btn.Size = UDim2.new(0, 390, 0, 36)
 	btn.BackgroundColor3 = Color3.fromRGB(18, 18, 25)
 	btn.BorderSizePixel = 0
 	btn.Font = Enum.Font.GothamSemibold
-	btn.TextSize = 13
+	btn.TextSize = 12
 	btn.TextXAlignment = Enum.TextXAlignment.Left
 	btn.AutoButtonColor = false
 	btn.ZIndex = 5
@@ -380,43 +339,90 @@ local function createFeatureButton(parent, featureKey, order)
 	stroke.Thickness = 1
 	stroke.Parent = btn
 
-	local function syncVisuals()
-		local active = featureStates[featureKey] == true
-		btn.BackgroundColor3 = active and Color3.fromRGB(34, 36, 50) or Color3.fromRGB(18, 18, 25)
-		btn.TextColor3 = active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(205, 208, 222)
-		stroke.Color = active and Color3.fromRGB(210, 215, 235) or Color3.fromRGB(55, 58, 72)
-	end
-
-	table.insert(localizedButtons, {
+	table.insert(toggleBindings, {
 		btn = btn,
-		key = featureKey,
-		getState = function()
-			return featureStates[featureKey] == true
-		end,
+		key = key,
+		getState = getState,
 	})
 
 	btn.MouseButton1Click:Connect(function()
-		local nextState = not (featureStates[featureKey] == true)
-		applyFeature(featureKey, nextState)
-		syncVisuals()
+		local nextVal = not getState()
+		setState(nextVal)
+		styleToggleBtn(btn, nextVal)
 		refreshLanguage()
 	end)
 
-	syncVisuals()
+	styleToggleBtn(btn, getState())
 	return btn
+end
+
+local function createActionBtn(parent, text, order, onClick)
+	local btn = Instance.new("TextButton")
+	btn.Name = "Action_" .. order
+	btn.LayoutOrder = order
+	btn.Size = UDim2.new(0, 390, 0, 36)
+	btn.BackgroundColor3 = Color3.fromRGB(22, 22, 31)
+	btn.BorderSizePixel = 0
+	btn.Text = "   " .. text
+	btn.TextColor3 = Color3.fromRGB(235, 238, 250)
+	btn.Font = Enum.Font.GothamSemibold
+	btn.TextSize = 12
+	btn.TextXAlignment = Enum.TextXAlignment.Left
+	btn.AutoButtonColor = false
+	btn.ZIndex = 5
+	btn.Parent = parent
+
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(70, 74, 92)
+	stroke.Thickness = 1
+	stroke.Parent = btn
+
+	btn.MouseButton1Click:Connect(onClick)
+	return btn
+end
+
+local function createInputBox(parent, placeholder, defaultText, order, onFocusLost)
+	local box = Instance.new("TextBox")
+	box.Name = "Input_" .. order
+	box.LayoutOrder = order
+	box.Size = UDim2.new(0, 390, 0, 34)
+	box.BackgroundColor3 = Color3.fromRGB(13, 13, 19)
+	box.BorderSizePixel = 0
+	box.PlaceholderText = placeholder
+	box.PlaceholderColor3 = Color3.fromRGB(120, 124, 142)
+	box.Text = defaultText or ""
+	box.TextColor3 = Color3.fromRGB(255, 255, 255)
+	box.Font = Enum.Font.GothamMedium
+	box.TextSize = 12
+	box.ClearTextOnFocus = false
+	box.ZIndex = 5
+	box.Parent = parent
+
+	Instance.new("UICorner", box).CornerRadius = UDim.new(0, 6)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(65, 68, 85)
+	stroke.Thickness = 1
+	stroke.Parent = box
+
+	box.FocusLost:Connect(function()
+		onFocusLost(box.Text)
+	end)
+
+	return box
 end
 
 for _, catName in ipairs(categories) do
 	local sf = Instance.new("ScrollingFrame")
 	sf.Name = catName .. "_Scroll"
-	sf.Size = UDim2.new(0, 383, 0, 294)
+	sf.Size = UDim2.new(0, 423, 0, 324)
 	sf.Position = UDim2.new(0, 0, 0, 0)
 	sf.BackgroundColor3 = Color3.fromRGB(8, 8, 12)
 	sf.BorderSizePixel = 0
 	sf.ScrollBarThickness = 6
 	sf.ScrollBarImageColor3 = Color3.fromRGB(180, 185, 205)
 	sf.ScrollingDirection = Enum.ScrollingDirection.Y
-	sf.CanvasSize = UDim2.new(0, 0, 0, 460)
+	sf.CanvasSize = UDim2.new(0, 0, 0, 500)
 	sf.Visible = false
 	sf.ZIndex = 3
 	sf.Parent = contentHost
@@ -439,9 +445,9 @@ for _, catName in ipairs(categories) do
 	local header = Instance.new("TextLabel")
 	header.Name = "Header"
 	header.LayoutOrder = 1
-	header.Size = UDim2.new(0, 350, 0, 26)
+	header.Size = UDim2.new(0, 390, 0, 24)
 	header.BackgroundTransparency = 1
-	header.Text = catName .. " // CONTROLS"
+	header.Text = catName .. " // PANEL"
 	header.TextColor3 = Color3.fromRGB(240, 242, 250)
 	header.Font = Enum.Font.GothamBold
 	header.TextSize = 14
@@ -450,204 +456,167 @@ for _, catName in ipairs(categories) do
 	header.Parent = sf
 	sectionHeadersMap[catName] = header
 
-	if catName == "LANGUAGES" then
-		local langList = {
-			{ code = "EN", label = "English (EN)" },
-			{ code = "HE", label = "עברית (HE)" },
-			{ code = "ES", label = "Español (ES)" },
-		}
-
-		for idx, langInfo in ipairs(langList) do
-			local lBtn = Instance.new("TextButton")
-			lBtn.Name = "LangBtn_" .. langInfo.code
-			lBtn.LayoutOrder = idx + 1
-			lBtn.Size = UDim2.new(0, 350, 0, 40)
-			lBtn.BackgroundColor3 = Color3.fromRGB(18, 18, 25)
-			lBtn.BorderSizePixel = 0
-			lBtn.Text = "   " .. langInfo.label
-			lBtn.TextColor3 = Color3.fromRGB(220, 224, 240)
-			lBtn.Font = Enum.Font.GothamSemibold
-			lBtn.TextSize = 13
-			lBtn.TextXAlignment = Enum.TextXAlignment.Left
-			lBtn.AutoButtonColor = false
-			lBtn.ZIndex = 5
-			lBtn.Parent = sf
-
-			Instance.new("UICorner", lBtn).CornerRadius = UDim.new(0, 6)
-			local lStroke = Instance.new("UIStroke")
-			lStroke.Color = Color3.fromRGB(60, 64, 80)
-			lStroke.Thickness = 1
-			lStroke.Parent = lBtn
-
-			lBtn.MouseButton1Click:Connect(function()
-				currentLang = langInfo.code
-				refreshLanguage()
-			end)
-		end
-
-		langStatusLabel = Instance.new("TextLabel")
-		langStatusLabel.Name = "LangStatus"
-		langStatusLabel.LayoutOrder = 10
-		langStatusLabel.Size = UDim2.new(0, 350, 0, 32)
-		langStatusLabel.BackgroundTransparency = 1
-		langStatusLabel.Text = translations.EN.statusLabel
-		langStatusLabel.TextColor3 = Color3.fromRGB(165, 170, 188)
-		langStatusLabel.Font = Enum.Font.GothamMedium
-		langStatusLabel.TextSize = 12
-		langStatusLabel.TextXAlignment = Enum.TextXAlignment.Left
-		langStatusLabel.ZIndex = 4
-		langStatusLabel.Parent = sf
-	else
-		local keys = categoryItems[catName] or {}
-		for i, key in ipairs(keys) do
-			createFeatureButton(sf, key, i + 1)
-		end
-	end
-
-	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		sf.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 28)
-	end)
-	sf.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 28)
-
+	bindScrollAutoSize(sf, layout)
 	scrollFrames[catName] = sf
 end
 
-local function selectCategory(name)
-	for catName, sf in pairs(scrollFrames) do
-		sf.Visible = (catName == name)
-	end
-
-	for catName, tabBtn in pairs(tabs) do
-		local isSelected = (catName == name)
-		local bar = tabBtn:FindFirstChild("AccentBar")
-		TweenService:Create(tabBtn, TweenInfo.new(0.15), {
-			BackgroundColor3 = isSelected and Color3.fromRGB(28, 28, 38) or Color3.fromRGB(13, 13, 18),
-			TextColor3 = isSelected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(140, 142, 158),
-		}):Play()
-		if bar then
-			bar.BackgroundTransparency = isSelected and 0 or 1
-		end
-	end
+do
+	local sf = scrollFrames.MAIN
+	createToggle(sf, "CTRL_TP", function() return state.ctrlTp end, function(v) state.ctrlTp = v end, 2)
+	createToggle(sf, "NOCLIP_TOGGLE", function() return state.noclip end, function(v) state.noclip = v end, 3)
+	createToggle(sf, "GLOBAL_ESP", function() return state.globalEsp end, function(v) state.globalEsp = v end, 4)
 end
 
-for i, catName in ipairs(categories) do
-	local tab = Instance.new("TextButton")
-	tab.Name = catName .. "_Tab"
-	tab.LayoutOrder = i
-	tab.Size = UDim2.new(0, 145, 0, 34)
-	tab.BackgroundColor3 = Color3.fromRGB(13, 13, 18)
-	tab.BorderSizePixel = 0
-	tab.Text = "    " .. catName
-	tab.TextColor3 = Color3.fromRGB(140, 142, 158)
-	tab.Font = Enum.Font.GothamSemibold
-	tab.TextSize = 12
-	tab.TextXAlignment = Enum.TextXAlignment.Left
-	tab.AutoButtonColor = false
-	tab.Parent = sideBar
-	tabButtonsMap[catName] = tab
+do
+	local sf = scrollFrames.MOVEMENT
 
-	Instance.new("UICorner", tab).CornerRadius = UDim.new(0, 6)
-
-	local bar = Instance.new("Frame")
-	bar.Name = "AccentBar"
-	bar.Size = UDim2.new(0, 3, 0.6, 0)
-	bar.Position = UDim2.new(0, 5, 0.2, 0)
-	bar.BackgroundColor3 = Color3.fromRGB(220, 224, 240)
-	bar.BackgroundTransparency = 1
-	bar.BorderSizePixel = 0
-	bar.Parent = tab
-	Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
-
-	tabs[catName] = tab
-
-	tab.MouseButton1Click:Connect(function()
-		selectCategory(catName)
-	end)
-end
-
-selectCategory("MAIN")
-refreshLanguage()
-
--- כפתור SP נגרר במזעור
-local spButton = Instance.new("TextButton")
-spButton.Name = "SPButton"
-spButton.Size = UDim2.new(0, 56, 0, 38)
-spButton.Position = UDim2.new(0, 24, 0.5, -19)
-spButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-spButton.BorderSizePixel = 0
-spButton.Text = "SP"
-spButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-spButton.Font = Enum.Font.GothamBold
-spButton.TextSize = 14
-spButton.AutoButtonColor = false
-spButton.Visible = false
-spButton.Active = true
-spButton.Parent = screenGui
-
-Instance.new("UICorner", spButton).CornerRadius = UDim.new(0, 8)
-Instance.new("UIStroke", spButton).Color = Color3.fromRGB(190, 195, 215)
-
-local function makeDraggable(guiObj, isButton)
-	local moveConn, endConn
-	guiObj.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then
-			local startPos = guiObj.Position
-			local startInput = input.Position
-			local dragged = false
-
-			if moveConn then moveConn:Disconnect() end
-			if endConn then endConn:Disconnect() end
-
-			moveConn = UserInputService.InputChanged:Connect(function(m)
-				if m.UserInputType == Enum.UserInputType.MouseMovement then
-					local delta = m.Position - startInput
-					if delta.Magnitude > 5 then
-						dragged = true
-					end
-					guiObj.Position = UDim2.new(
-						startPos.X.Scale,
-						startPos.X.Offset + delta.X,
-						startPos.Y.Scale,
-						startPos.Y.Offset + delta.Y
-					)
-				end
-			end)
-
-			endConn = UserInputService.InputEnded:Connect(function(e)
-				if e.UserInputType == Enum.UserInputType.MouseButton1 then
-					if moveConn then moveConn:Disconnect(); moveConn = nil end
-					if endConn then endConn:Disconnect(); endConn = nil end
-					if isButton and not dragged then
-						guiObj.Visible = false
-						mainFrame.Visible = true
-					end
-				end
-			end)
+	speedBox = createInputBox(sf, "Speed (e.g. 50)", tostring(state.customSpeed), 2, function(txt)
+		local num = tonumber(txt)
+		if num and num > 0 then
+			state.customSpeed = num
+			local _, hum = getCharAndRoot()
+			if state.speedEnabled and hum then
+				hum.WalkSpeed = state.customSpeed
+			end
 		end
 	end)
+
+	createToggle(sf, "SPEED_TOGGLE", function() return state.speedEnabled end, function(v)
+		state.speedEnabled = v
+		local _, hum = getCharAndRoot()
+		if hum then
+			hum.WalkSpeed = v and state.customSpeed or 16
+		end
+	end, 3)
+
+	flySpeedBox = createInputBox(sf, "Fly speed (e.g. 60)", tostring(state.flySpeed), 4, function(txt)
+		local num = tonumber(txt)
+		if num and num > 0 then
+			state.flySpeed = num
+		end
+	end)
+
+	createToggle(sf, "FLY_TOGGLE", function() return state.flyEnabled end, function(v)
+		state.flyEnabled = v
+	end, 5)
+
+	createToggle(sf, "INF_JUMP", function() return state.infJump end, function(v)
+		state.infJump = v
+	end, 6)
 end
 
-makeDraggable(mainFrame, false)
-makeDraggable(spButton, true)
+do
+	local sf = scrollFrames.PLAYERS
 
-minimizeBtn.MouseButton1Click:Connect(function()
-	mainFrame.Visible = false
-	spButton.Visible = true
-end)
+	selectedPlayerLabel = Instance.new("TextLabel")
+	selectedPlayerLabel.Name = "SelectedTargetLabel"
+	selectedPlayerLabel.LayoutOrder = 2
+	selectedPlayerLabel.Size = UDim2.new(0, 390, 0, 24)
+	selectedPlayerLabel.BackgroundTransparency = 1
+	selectedPlayerLabel.Text = "Selected: None"
+	selectedPlayerLabel.TextColor3 = Color3.fromRGB(185, 200, 235)
+	selectedPlayerLabel.Font = Enum.Font.GothamBold
+	selectedPlayerLabel.TextSize = 12
+	selectedPlayerLabel.TextXAlignment = Enum.TextXAlignment.Left
+	selectedPlayerLabel.ZIndex = 5
+	selectedPlayerLabel.Parent = sf
 
-closeBtn.MouseButton1Click:Connect(function()
-	mainFrame.Visible = false
-	spButton.Visible = false
-end)
-
-UserInputService.InputBegan:Connect(function(input, gp)
-	if not gp and input.KeyCode == Enum.KeyCode.RightShift then
-		if mainFrame.Visible then
-			mainFrame.Visible = false
-			spButton.Visible = false
-		else
-			spButton.Visible = false
-			mainFrame.Visible = true
+	searchBox = createInputBox(sf, "Type letter (e.g. G)...", "", 3, function()
+		if refreshPlayerListFn then
+			refreshPlayerListFn()
 		end
-	end
-end)
+	end)
+	searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+		if refreshPlayerListFn then
+			refreshPlayerListFn()
+		end
+	end)
+
+	createActionBtn(sf, "TP On Target Head", 4, function()
+		if not selectedTargetPlayer then return end
+		local _, myHum, myRoot = getCharAndRoot()
+		local tChar, _, tRoot = getCharAndRoot(selectedTargetPlayer)
+		local head = tChar and tChar:FindFirstChild("Head")
+		if myRoot and (head or tRoot) then
+			local basePos = head and head.Position or tRoot.Position
+			myRoot.CFrame = CFrame.new(basePos + Vector3.new(0, 3.5, 0))
+			if myHum then myHum:ChangeState(Enum.HumanoidStateType.Running) end
+		end
+	end)
+
+	createActionBtn(sf, "TP Inside Target Body", 5, function()
+		if not selectedTargetPlayer then return end
+		local _, myHum, myRoot = getCharAndRoot()
+		local _, _, tRoot = getCharAndRoot(selectedTargetPlayer)
+		if myRoot and tRoot then
+			myRoot.CFrame = tRoot.CFrame
+			if myHum then myHum:ChangeState(Enum.HumanoidStateType.Running) end
+		end
+	end)
+
+	createToggle(sf, "TARGET_ESP", function() return state.targetEsp end, function(v)
+		state.targetEsp = v
+	end, 6)
+
+	createToggle(sf, "AIM_CAM", function() return state.aimCam end, function(v)
+		state.aimCam = v
+	end, 7)
+
+	local resultsHolder = Instance.new("Frame")
+	resultsHolder.Name = "PlayerResultsHolder"
+	resultsHolder.LayoutOrder = 8
+	resultsHolder.Size = UDim2.new(0, 390, 0, 10)
+	resultsHolder.BackgroundTransparency = 1
+	resultsHolder.ZIndex = 5
+	resultsHolder.Parent = sf
+
+	local resultsLayout = Instance.new("UIListLayout")
+	resultsLayout.Padding = UDim.new(0, 6)
+	resultsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	resultsLayout.Parent = resultsHolder
+
+	resultsLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		resultsHolder.Size = UDim2.new(0, 390, 0, resultsLayout.AbsoluteContentSize.Y)
+	end)
+
+	refreshPlayerListFn = function()
+		for _, child in ipairs(resultsHolder:GetChildren()) do
+			if not child:IsA("UIListLayout") then
+				child:Destroy()
+			end
+		end
+
+		local query = string.lower((searchBox and searchBox.Text) or "")
+		local matches = {}
+
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local nameMatch = string.find(string.lower(plr.Name), query, 1, true) ~= nil
+			local dispMatch = string.find(string.lower(plr.DisplayName), query, 1, true) ~= nil
+			if query == "" or nameMatch or dispMatch then
+				table.insert(matches, plr)
+			end
+		end
+
+		for idx, plr in ipairs(matches) do
+			local row = Instance.new("TextButton")
+			row.Name = "PlayerRow_" .. plr.UserId
+			row.LayoutOrder = idx
+			row.Size = UDim2.new(0, 390, 0, 44)
+			row.BackgroundColor3 = (selectedTargetPlayer == plr) and Color3.fromRGB(36, 38, 54) or Color3.fromRGB(16, 16, 22)
+			row.BorderSizePixel = 0
+			row.Text = ""
+			row.AutoButtonColor = false
+			row.ZIndex = 6
+			row.Parent = resultsHolder
+			Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
+
+			local rStroke = Instance.new("UIStroke")
+			rStroke.Color = (selectedTargetPlayer == plr) and Color3.fromRGB(215, 220, 240) or Color3.fromRGB(50, 52, 66)
+			rStroke.Thickness = 1
+			rStroke.Parent = row
+
+			local thumb = Instance.new("ImageLabel")
+			thumb.Name = "SkinThumb"
+			thumb.Size = UDim2.new(0, 34, 0, 34)
+			thumb.Position = UDim2.new(0, 5, 0.5, -17)
+			thumb.BackgroundColor3 = Color3.fromRGB(24,
