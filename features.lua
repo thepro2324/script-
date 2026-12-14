@@ -4,12 +4,15 @@ local UserInputService = game:GetService("UserInputService")
 local VirtualUser = game:GetService("VirtualUser")
 
 local LP = Players.LocalPlayer
+local playerGui = LP:WaitForChild("PlayerGui")
+local UIS = UserInputService
 
 local function attach(UI)
 	UI.setTitle("LUXURY MENU // MULTI-SCRIPT")
 
 	local selectedPlayer = nil
 	local savedPos = nil
+	local savedFlingPos = nil
 
 	local flyEnabled = false
 	local freecamEnabled = false
@@ -50,6 +53,15 @@ local function attach(UI)
 	local function getHum(c) return c and c:FindFirstChildOfClass("Humanoid") end
 	local function getRoot(c) return c and c:FindFirstChild("HumanoidRootPart") end
 
+	local function setCharacterCanCollide(c, state)
+		if not c then return end
+		for _, p in ipairs(c:GetDescendants()) do
+			if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then
+				p.CanCollide = state
+			end
+		end
+	end
+
 	local function applyStats()
 		local h = getHum(LP.Character)
 		if not h then return end
@@ -88,7 +100,6 @@ local function attach(UI)
 		end
 	end)
 
-	UIS = UserInputService
 	UIS.JumpRequest:Connect(function()
 		if infJumpEnabled then
 			local h = getHum(LP.Character)
@@ -112,16 +123,14 @@ local function attach(UI)
 		local r = getRoot(LP.Character)
 		local tr = getRoot(selectedPlayer.Character)
 		if r and tr then
-			for _, p in ipairs(LP.Character:GetDescendants()) do
-				if p:IsA("BasePart") then p.CanCollide = false end
-			end
+			setCharacterCanCollide(LP.Character, false)
 			r.CFrame = tr.CFrame
 			r.AssemblyLinearVelocity = Vector3.zero
 			r.AssemblyAngularVelocity = Vector3.zero
 		end
 	end)
 
-	UI.addButton("MAIN", "TP Above Head", function(btn)
+	UI.addButton("MAIN", "TP Above Head", function()
 		if not selectedPlayer or not selectedPlayer.Character then return end
 		local r = getRoot(LP.Character)
 		local tc = selectedPlayer.Character
@@ -138,11 +147,18 @@ local function attach(UI)
 	UI.addButton("MAIN", "Lock Inside Character: OFF", function(btn)
 		lockInsideEnabled = not lockInsideEnabled
 		btn.Text = "   Lock Inside Character: " .. (lockInsideEnabled and "ON" or "OFF")
+		if not lockInsideEnabled and not noclipEnabled then
+			setCharacterCanCollide(LP.Character, true)
+		end
 	end)
 
 	UI.addButton("MAIN", "Head Sit: OFF", function(btn)
 		headSitEnabled = not headSitEnabled
 		btn.Text = "   Head Sit: " .. (headSitEnabled and "ON" or "OFF")
+		if not headSitEnabled then
+			local h = getHum(LP.Character)
+			if h then h.Sit = false end
+		end
 	end)
 
 	UI.addButton("MAIN", "Spectate Target: OFF", function(btn)
@@ -173,6 +189,9 @@ local function attach(UI)
 	UI.addButton("MOVEMENT", "Noclip: OFF", function(btn)
 		noclipEnabled = not noclipEnabled
 		btn.Text = "   Noclip: " .. (noclipEnabled and "ON" or "OFF")
+		if not noclipEnabled and not lockInsideEnabled then
+			setCharacterCanCollide(LP.Character, true)
+		end
 	end)
 
 	UI.addButton("MOVEMENT", "Infinite Jump: OFF", function(btn)
@@ -203,7 +222,11 @@ local function attach(UI)
 
 	UI.addButton("MOVEMENT", "TP Saved Position", function()
 		local r = getRoot(LP.Character)
-		if r and savedPos then r.CFrame = savedPos end
+		if r and savedPos then
+			r.CFrame = savedPos
+			r.AssemblyLinearVelocity = Vector3.zero
+			r.AssemblyAngularVelocity = Vector3.zero
+		end
 	end)
 
 	UI.addInput("MOVEMENT", "WalkSpeed (default 16)", "16", function(txt)
@@ -326,11 +349,27 @@ local function attach(UI)
 	UI.addButton("MISC", "Collision Fling Selected: OFF", function(btn)
 		flingSelectedEnabled = not flingSelectedEnabled
 		btn.Text = "   Collision Fling Selected: " .. (flingSelectedEnabled and "ON" or "OFF")
+		local r = getRoot(LP.Character)
+		if flingSelectedEnabled and r then
+			savedFlingPos = r.CFrame
+		elseif not flingSelectedEnabled and r then
+			r.AssemblyLinearVelocity = Vector3.zero
+			r.AssemblyAngularVelocity = Vector3.zero
+			if savedFlingPos then r.CFrame = savedFlingPos; savedFlingPos = nil end
+		end
 	end)
 
 	UI.addButton("MISC", "Collision Fling Nearby: OFF", function(btn)
 		flingNearbyEnabled = not flingNearbyEnabled
 		btn.Text = "   Collision Fling Nearby: " .. (flingNearbyEnabled and "ON" or "OFF")
+		local r = getRoot(LP.Character)
+		if flingNearbyEnabled and r then
+			savedFlingPos = r.CFrame
+		elseif not flingNearbyEnabled and r then
+			r.AssemblyLinearVelocity = Vector3.zero
+			r.AssemblyAngularVelocity = Vector3.zero
+			if savedFlingPos then r.CFrame = savedFlingPos; savedFlingPos = nil end
+		end
 	end)
 
 	UI.addButton("MISC", "Orbit Fling Selected: OFF", function(btn)
@@ -430,9 +469,7 @@ local function attach(UI)
 		end
 
 		if noclipEnabled or lockInsideEnabled then
-			for _, p in ipairs(c:GetDescendants()) do
-				if p:IsA("BasePart") then p.CanCollide = false end
-			end
+			setCharacterCanCollide(c, false)
 		end
 
 		if lockInsideEnabled and selectedPlayer and selectedPlayer.Character then
@@ -464,9 +501,7 @@ local function attach(UI)
 		if orbitFlingEnabled and selectedPlayer and selectedPlayer.Character then
 			local tr = getRoot(selectedPlayer.Character)
 			if tr then
-				for _, p in ipairs(c:GetDescendants()) do
-					if p:IsA("BasePart") then p.CanCollide = true end
-				end
+				setCharacterCanCollide(c, true)
 				angle = (angle + 35 * dt) % (math.pi * 200)
 				r.CFrame = CFrame.new(tr.Position + Vector3.new(math.cos(angle) * 2.2, 0, math.sin(angle) * 2.2))
 				r.AssemblyLinearVelocity = Vector3.new(0, 140, 0)
@@ -496,9 +531,7 @@ local function attach(UI)
 				end
 			end
 			if targetRoot then
-				for _, p in ipairs(c:GetDescendants()) do
-					if p:IsA("BasePart") then p.CanCollide = true end
-				end
+				setCharacterCanCollide(c, true)
 				r.CFrame = CFrame.new(targetRoot.Position + Vector3.new(math.sin(tick() * 60), 0, math.cos(tick() * 60)))
 				r.AssemblyLinearVelocity = Vector3.new(0, 150, 0)
 				r.AssemblyAngularVelocity = Vector3.new(9999, 9999, 9999)
